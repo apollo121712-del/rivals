@@ -1,0 +1,25 @@
+{
+  "name": "먼작귀 라이벌즈 PRO",
+  "short_name": "먼작귀FPS",
+  "description": "로블록스 라이벌 스타일 3D 모바일 가로형 브라우저 FPS 게임",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b101b",
+  "theme_color": "#0b101b",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
