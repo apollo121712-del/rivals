@@ -1,7 +1,10 @@
-const CACHE_NAME = 'chiikawa-rivals-pro-v3';
+const CACHE_NAME = 'chiikawa-rivals-pro-v4';
 const ASSETS = [
   './',
   './index.html',
+  './weapons.js',
+  './gears.js',
+  './maps.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
