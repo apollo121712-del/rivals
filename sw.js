@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chiikawa-rivals-pro-v5';
+const CACHE_NAME = 'chiikawa-rivals-pro-v6';
 const ASSETS = [
   './',
   './index.html',

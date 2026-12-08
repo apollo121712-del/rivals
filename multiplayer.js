@@ -1,12 +1,11 @@
 /* ============================================================================
    먼작귀 라이벌즈 PRO - multiplayer.js
-   Firebase Realtime Database 기반 실시간 1v1·3v3 멀티플레이 + 온라인 공용 랭킹보드
+   Firebase Realtime Database 기반 실시간 1v1·3v3 멀티플레이 + 온라인 공용 랭킹보드 + 사격 가시화
    ============================================================================ */
 'use strict';
 
 (function() {
   const FB_URL_KEY = 'chiikawa_rivals_fb_url';
-  // 기본 Firebase Realtime Database URL (싱가포르 리전 기준 자동 연결)
   const DEFAULT_FB_URL = 'https://chiikawa-rivals-default-rtdb.asia-southeast1.firebasedatabase.app';
 
   let fbApp = null;
@@ -69,7 +68,6 @@
     if (el) el.textContent = text;
   }
 
-  /* ==================== ONLINE GLOBAL RANKING ==================== */
   window.syncOnlineRanking = function() {
     if (!mpConnected || !fbDb) return;
     try {
@@ -88,10 +86,7 @@
   };
 
   window.fetchOnlineRankings = function(cb) {
-    if (!mpConnected || !fbDb) {
-      if (cb) cb([]);
-      return;
-    }
+    if (!mpConnected || !fbDb) { if (cb) cb([]); return; }
     fbDb.ref('rankings').once('value').then(snap => {
       const val = snap.val() || {};
       const list = Object.values(val);
@@ -100,7 +95,6 @@
     }).catch(() => { if (cb) cb([]); });
   };
 
-  /* ==================== ROOM CREATE / JOIN / LOBBY ==================== */
   window.openMPModal = function() {
     document.getElementById('mp-modal').classList.add('active');
     const urlInput = document.getElementById('mp-fb-url');
@@ -111,20 +105,12 @@
 
   window.saveAndConnectFB = function() {
     const url = document.getElementById('mp-fb-url').value.trim();
-    if (!url.startsWith('https://')) {
-      showToast('https:// 로 시작하는 Firebase Realtime Database 주소를 입력하세요.');
-      return;
-    }
-    if (window.initFirebaseMP(url)) {
-      showToast('온라인 서버 연결 성공!');
-    }
+    if (!url.startsWith('https://')) { showToast('https:// 로 시작하는 Firebase Realtime Database 주소를 입력하세요.'); return; }
+    if (window.initFirebaseMP(url)) showToast('온라인 서버 연결 성공!');
   };
 
   window.createMPRoom = function() {
-    if (!mpConnected || !fbDb) {
-      showToast('먼저 상단에 Firebase DB 주소를 입력하고 연결하세요!');
-      return;
-    }
+    if (!mpConnected || !fbDb) { showToast('먼저 상단에 Firebase DB 주소를 입력하고 연결하세요!'); return; }
     const code = String(Math.floor(1000 + Math.random() * 9000));
     const acc = getAcc();
     const myKey = sanitizeKey(acc.id) + '_' + Math.floor(Math.random() * 999);
@@ -136,17 +122,10 @@
     window.MP.myKey = myKey;
     window.MP.roomRef = fbDb.ref('rooms/' + code);
 
-    const roomData = {
-      code,
-      host: myKey,
-      mode: modeId,
-      mapId: selectedMapId,
-      state: 'waiting',
-      scores: { ally: 0, enemy: 0 },
-      createdAt: Date.now()
-    };
-
-    window.MP.roomRef.set(roomData).then(() => {
+    window.MP.roomRef.set({
+      code, host: myKey, mode: modeId, mapId: selectedMapId, state: 'waiting',
+      scores: { ally: 0, enemy: 0 }, createdAt: Date.now()
+    }).then(() => {
       joinRoomPlayerNode(myKey, acc.id, 'ally');
       attachRoomListeners();
       showToast(`방 생성 완료! 코드: ${code}`);
@@ -154,37 +133,26 @@
   };
 
   window.joinMPRoom = function() {
-    if (!mpConnected || !fbDb) {
-      showToast('먼저 상단에 Firebase DB 주소를 입력하고 연결하세요!');
-      return;
-    }
+    if (!mpConnected || !fbDb) { showToast('먼저 상단에 Firebase DB 주소를 입력하고 연결하세요!'); return; }
     const code = document.getElementById('mp-code-input').value.trim();
     if (code.length !== 4) { showToast('4자리 방 코드를 입력하세요.'); return; }
     const ref = fbDb.ref('rooms/' + code);
     ref.once('value').then(snap => {
       const data = snap.val();
       if (!data) { showToast('존재하지 않는 방 코드입니다.'); return; }
-      const players = data.players || {};
-      const list = Object.values(players);
+      const list = Object.values(data.players || {});
       const allyCnt = list.filter(p => p.team === 'ally').length;
       const enemyCnt = list.filter(p => p.team === 'enemy').length;
       const maxPerTeam = data.mode === '3v3' ? 3 : 1;
       let team = enemyCnt < allyCnt ? 'enemy' : 'ally';
       if (team === 'ally' && allyCnt >= maxPerTeam) team = 'enemy';
-      if (team === 'enemy' && enemyCnt >= maxPerTeam) {
-        showToast('방 인원이 가득 찼습니다.');
-        return;
-      }
+      if (team === 'enemy' && enemyCnt >= maxPerTeam) { showToast('방 인원이 가득 찼습니다.'); return; }
 
       const acc = getAcc();
       const myKey = sanitizeKey(acc.id) + '_' + Math.floor(Math.random() * 999);
-      window.MP.isHost = false;
-      window.MP.roomCode = code;
-      window.MP.myTeam = team;
-      window.MP.myKey = myKey;
-      window.MP.roomRef = ref;
-      selectedModeId = data.mode;
-      selectedMapId = data.mapId;
+      window.MP.isHost = false; window.MP.roomCode = code; window.MP.myTeam = team;
+      window.MP.myKey = myKey; window.MP.roomRef = ref;
+      selectedModeId = data.mode; selectedMapId = data.mapId;
 
       joinRoomPlayerNode(myKey, acc.id, team);
       attachRoomListeners();
@@ -196,15 +164,9 @@
     const pRef = window.MP.roomRef.child('players/' + myKey);
     const c = CHARACTERS.find(x => x.id === selectedCharId) || CHARACTERS[0];
     pRef.set({
-      key: myKey,
-      name: displayName,
-      team,
-      charId: selectedCharId,
-      hp: c.hp,
-      maxHp: c.hp,
-      x: 0, y: 1.7, z: team === 'ally' ? 70 : -70,
-      yaw: team === 'ally' ? 0 : Math.PI,
-      dead: false
+      key: myKey, name: displayName, team, charId: selectedCharId,
+      hp: c.hp, maxHp: c.hp, x: 0, y: 1.7, z: team === 'ally' ? 70 : -70,
+      yaw: team === 'ally' ? 0 : Math.PI, dead: false
     });
     pRef.onDisconnect().remove();
   }
@@ -214,31 +176,35 @@
     window.MP.roomRef.on('value', snap => {
       const data = snap.val();
       if (!data) {
-        if (window.MP.active) {
-          showToast('방이 종료되었습니다.');
-          window.leaveMPRoom();
-          if (inBattle) exitBattle();
-        }
+        if (window.MP.active) { showToast('방이 종료되었습니다.'); window.leaveMPRoom(); if (inBattle) exitBattle(); }
         return;
       }
       renderMPRoomUI(data);
-
       if (data.state === 'playing' && !inBattle) {
-        selectedModeId = data.mode || '1v1';
-        selectedMapId = data.mapId || 'city';
-        window.MP.active = true;
-        closeModal('mp-modal');
-        startBattle(true);
+        selectedModeId = data.mode || '1v1'; selectedMapId = data.mapId || 'city';
+        window.MP.active = true; closeModal('mp-modal'); startBattle(true);
       }
-
       if (inBattle && window.MP.active && data.scores) {
         allyScore = window.MP.myTeam === 'ally' ? (data.scores.ally || 0) : (data.scores.enemy || 0);
         enemyScore = window.MP.myTeam === 'ally' ? (data.scores.enemy || 0) : (data.scores.ally || 0);
         checkMatchEnd();
       }
+      if (inBattle && window.MP.active && data.players) syncRemotePlayersInBattle(data.players);
+    });
 
-      if (inBattle && window.MP.active && data.players) {
-        syncRemotePlayersInBattle(data.players);
+    // Visualize remote player gunshots (glowing bullet tracer + muzzle flash)
+    const shotsRef = window.MP.roomRef.child('shots');
+    shotsRef.on('child_added', snap => {
+      const s = snap.val();
+      if (!s || s.fromKey === window.MP.myKey) return;
+      if (Date.now() - (s.ts || 0) > 2000) return;
+      if (inBattle && typeof spawnBulletTracer === 'function') {
+        const fromV = new THREE.Vector3(s.fx, s.fy, s.fz);
+        const toV = new THREE.Vector3(s.tx, s.ty, s.tz);
+        const isEnemy = s.team !== window.MP.myTeam;
+        spawnBulletTracer(fromV, toV, isEnemy ? 0xff3b30 : 0x38bdf8);
+        const rp = window.MP.remotePlayers[s.fromKey];
+        if (rp && typeof triggerCharMuzzleFlash === 'function') triggerCharMuzzleFlash(rp.mesh);
       }
     });
 
@@ -262,40 +228,30 @@
     const lobbyBox = document.getElementById('mp-room-box');
     const entryBox = document.getElementById('mp-entry-box');
     if (!lobbyBox || !entryBox) return;
-
     if (!window.MP.roomCode || !roomData) {
-      lobbyBox.style.display = 'none';
-      entryBox.style.display = 'flex';
-      return;
+      lobbyBox.style.display = 'none'; entryBox.style.display = 'flex'; return;
     }
-    entryBox.style.display = 'none';
-    lobbyBox.style.display = 'flex';
+    entryBox.style.display = 'none'; lobbyBox.style.display = 'flex';
     document.getElementById('mp-room-code-disp').textContent = roomData.code;
     const mpObj = MAPS.find(m => m.id === roomData.mapId) || MAPS[0];
     document.getElementById('mp-room-meta').textContent = `모드: ${roomData.mode} · 맵: ${mpObj.name}`;
-
     const players = Object.values(roomData.players || {});
     const allyList = players.filter(p => p.team === 'ally').map(p => `🔵 ${p.name}`).join(', ') || '대기 중...';
     const enemyList = players.filter(p => p.team === 'enemy').map(p => `🔴 ${p.name}`).join(', ') || '대기 중...';
-    document.getElementById('mp-room-players').innerHTML = `
-      <div><b>블루팀:</b> ${allyList}</div>
-      <div><b>레드팀:</b> ${enemyList}</div>
-    `;
+    document.getElementById('mp-room-players').innerHTML = `<div><b>블루팀:</b> ${allyList}</div><div><b>레드팀:</b> ${enemyList}</div>`;
     document.getElementById('mp-start-btn').style.display = window.MP.isHost ? 'block' : 'none';
   }
 
   window.startMPBattleHost = function() {
     if (!window.MP.isHost || !window.MP.roomRef) return;
-    window.MP.roomRef.update({
-      state: 'playing',
-      scores: { ally: 0, enemy: 0 }
-    });
+    window.MP.roomRef.update({ state: 'playing', scores: { ally: 0, enemy: 0 } });
   };
 
   window.leaveMPRoom = function() {
     if (window.MP.roomRef) {
       try {
         window.MP.roomRef.off();
+        window.MP.roomRef.child('shots').off();
         if (window.MP.myKey) {
           window.MP.roomRef.child('hits/' + window.MP.myKey).off();
           window.MP.roomRef.child('players/' + window.MP.myKey).remove();
@@ -303,15 +259,11 @@
         if (window.MP.isHost) window.MP.roomRef.remove();
       } catch (e) {}
     }
-    window.MP.active = false;
-    window.MP.isHost = false;
-    window.MP.roomCode = null;
-    window.MP.roomRef = null;
-    window.MP.remotePlayers = {};
+    window.MP.active = false; window.MP.isHost = false; window.MP.roomCode = null;
+    window.MP.roomRef = null; window.MP.remotePlayers = {};
     renderMPRoomUI(null);
   };
 
-  /* ==================== REALTIME BATTLE SYNC ==================== */
   function syncRemotePlayersInBattle(playersMap) {
     const activeKeys = new Set();
     Object.values(playersMap).forEach(p => {
@@ -320,6 +272,7 @@
       let rp = window.MP.remotePlayers[p.key];
       if (!rp) {
         const mesh = buildChiikawaModel(p.charId || 'chiikawa');
+        if (typeof attachGunToCharacter === 'function') attachGunToCharacter(mesh);
         entitiesGroup.add(mesh);
         rp = {
           key: p.key,
@@ -328,30 +281,17 @@
           mesh,
           pos: new THREE.Vector3(p.x || 0, Math.max(0, (p.y || 1.7) - 1.7), p.z || 0),
           targetPos: new THREE.Vector3(p.x || 0, Math.max(0, (p.y || 1.7) - 1.7), p.z || 0),
-          yaw: p.yaw || 0,
-          hp: p.hp || 200,
-          maxHp: p.maxHp || 200,
-          dead: !!p.dead,
-          flinchTimer: 0,
-          hitFlashTimer: 0,
-          runPhase: 0,
-          isRemote: true
+          yaw: p.yaw || 0, hp: p.hp || 200, maxHp: p.maxHp || 200, dead: !!p.dead,
+          flinchTimer: 0, hitFlashTimer: 0, runPhase: 0, isRemote: true
         };
         window.MP.remotePlayers[p.key] = rp;
       }
       rp.targetPos.set(p.x || 0, Math.max(0, (p.y || 1.7) - 1.7), p.z || 0);
-      rp.yaw = p.yaw || 0;
-      rp.hp = p.hp || 0;
-      rp.maxHp = p.maxHp || 200;
-      rp.dead = !!p.dead;
+      rp.yaw = p.yaw || 0; rp.hp = p.hp || 0; rp.maxHp = p.maxHp || 200; rp.dead = !!p.dead;
       rp.mesh.visible = !rp.dead;
     });
-
     Object.keys(window.MP.remotePlayers).forEach(k => {
-      if (!activeKeys.has(k)) {
-        entitiesGroup.remove(window.MP.remotePlayers[k].mesh);
-        delete window.MP.remotePlayers[k];
-      }
+      if (!activeKeys.has(k)) { entitiesGroup.remove(window.MP.remotePlayers[k].mesh); delete window.MP.remotePlayers[k]; }
     });
   }
 
@@ -360,24 +300,27 @@
     if (now - window.MP.lastSyncTime < 55) return;
     window.MP.lastSyncTime = now;
     window.MP.roomRef.child('players/' + window.MP.myKey).update({
-      x: Math.round(player.pos.x * 100) / 100,
-      y: Math.round(player.pos.y * 100) / 100,
-      z: Math.round(player.pos.z * 100) / 100,
-      yaw: Math.round(player.yaw * 100) / 100,
-      hp: player.hp,
-      maxHp: player.maxHp,
-      dead: player.dead
+      x: Math.round(player.pos.x * 100) / 100, y: Math.round(player.pos.y * 100) / 100,
+      z: Math.round(player.pos.z * 100) / 100, yaw: Math.round(player.yaw * 100) / 100,
+      hp: player.hp, maxHp: player.maxHp, dead: player.dead
     });
+  };
+
+  window.mpBroadcastShot = function(fromPos, toPos) {
+    if (!window.MP.active || !window.MP.roomRef) return;
+    const ref = window.MP.roomRef.child('shots').push({
+      fromKey: window.MP.myKey, team: window.MP.myTeam,
+      fx: Math.round(fromPos.x * 100) / 100, fy: Math.round(fromPos.y * 100) / 100, fz: Math.round(fromPos.z * 100) / 100,
+      tx: Math.round(toPos.x * 100) / 100, ty: Math.round(toPos.y * 100) / 100, tz: Math.round(toPos.z * 100) / 100,
+      ts: Date.now()
+    });
+    setTimeout(() => { try { ref.remove(); } catch (e) {} }, 1200);
   };
 
   window.mpSendHitToRemote = function(remoteKey, dmg, isHead, isMelee) {
     if (!window.MP.active || !window.MP.roomRef) return;
     window.MP.roomRef.child('hits/' + remoteKey).push({
-      dmg,
-      isHead: !!isHead,
-      isMelee: !!isMelee,
-      fromName: getAcc().id,
-      ts: Date.now()
+      dmg, isHead: !!isHead, isMelee: !!isMelee, fromName: getAcc().id, ts: Date.now()
     });
   };
 
@@ -386,8 +329,7 @@
       if (rp.dead) return;
       const dist = rp.pos.distanceTo(rp.targetPos);
       rp.pos.lerp(rp.targetPos, Math.min(1, dt * 14));
-      rp.mesh.position.copy(rp.pos);
-      rp.mesh.rotation.y = rp.yaw + Math.PI;
+      rp.mesh.position.copy(rp.pos); rp.mesh.rotation.y = rp.yaw + Math.PI;
       if (dist > 0.06) {
         rp.runPhase += dt * 12;
         const legL = rp.mesh.getObjectByName('legL'), legR = rp.mesh.getObjectByName('legR');
