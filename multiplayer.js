@@ -6,8 +6,8 @@
 
 (function() {
   const FB_URL_KEY = 'chiikawa_rivals_fb_url';
-  // 기본 Firebase Realtime Database URL (인게임 멀티플레이 창에서도 바로 입력·저장 가능)
-  const DEFAULT_FB_URL = '';
+  // 기본 Firebase Realtime Database URL (싱가포르 리전 기준 자동 연결)
+  const DEFAULT_FB_URL = 'https://chiikawa-rivals-default-rtdb.asia-southeast1.firebasedatabase.app';
 
   let fbApp = null;
   let fbDb = null;
@@ -20,7 +20,7 @@
     myTeam: 'ally',
     myKey: null,
     roomRef: null,
-    remotePlayers: {}, // key -> { data, mesh, pos, targetPos, yaw, hp, maxHp, flinchTimer, hitFlashTimer, runPhase }
+    remotePlayers: {},
     lastSyncTime: 0,
     onlineRankings: []
   };
@@ -223,7 +223,6 @@
       }
       renderMPRoomUI(data);
 
-      // Host started the match -> everyone enters battle
       if (data.state === 'playing' && !inBattle) {
         selectedModeId = data.mode || '1v1';
         selectedMapId = data.mapId || 'city';
@@ -232,20 +231,17 @@
         startBattle(true);
       }
 
-      // Sync scores during battle
       if (inBattle && window.MP.active && data.scores) {
         allyScore = window.MP.myTeam === 'ally' ? (data.scores.ally || 0) : (data.scores.enemy || 0);
         enemyScore = window.MP.myTeam === 'ally' ? (data.scores.enemy || 0) : (data.scores.ally || 0);
         checkMatchEnd();
       }
 
-      // Sync remote players in battle
       if (inBattle && window.MP.active && data.players) {
         syncRemotePlayersInBattle(data.players);
       }
     });
 
-    // Listen for incoming hits directed at me
     const hitsRef = window.MP.roomRef.child('hits/' + window.MP.myKey);
     hitsRef.on('child_added', snap => {
       const h = snap.val();
@@ -351,7 +347,6 @@
       rp.mesh.visible = !rp.dead;
     });
 
-    // Remove left players
     Object.keys(window.MP.remotePlayers).forEach(k => {
       if (!activeKeys.has(k)) {
         entitiesGroup.remove(window.MP.remotePlayers[k].mesh);
@@ -362,7 +357,7 @@
 
   window.mpSendMyState = function(now) {
     if (!window.MP.active || !window.MP.roomRef || !window.MP.myKey) return;
-    if (now - window.MP.lastSyncTime < 55) return; // ~18Hz smooth sync
+    if (now - window.MP.lastSyncTime < 55) return;
     window.MP.lastSyncTime = now;
     window.MP.roomRef.child('players/' + window.MP.myKey).update({
       x: Math.round(player.pos.x * 100) / 100,
