@@ -13,6 +13,8 @@
 <link rel="apple-touch-icon" href="./icon-512.png">
 <title>먼작귀 라이벌즈 PRO</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 <style>
   :root {
     --bg-dark: #0b101b;
@@ -79,10 +81,6 @@
     display: flex; flex-direction: column; gap: 12px;
   }
   .login-quick-list { display: flex; flex-wrap: wrap; gap: 6px; }
-  .login-btn-main {
-    padding: 12px; font-size: 15px; font-weight: 900; border-radius: 12px;
-    background: linear-gradient(135deg, #00b4d8, #0077b6); border: 1px solid var(--accent);
-  }
   .login-btn-guest {
     padding: 10px; font-size: 13px; font-weight: 800; border-radius: 10px;
     background: rgba(255,255,255,0.08); border: 1px solid var(--border);
@@ -261,11 +259,11 @@
 
   #hitmarker {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(45deg);
-    width: 22px; height: 22px; opacity: 0; pointer-events: none; z-index: 16; transition: opacity 0.08s;
+    width: 24px; height: 24px; opacity: 0; pointer-events: none; z-index: 16; transition: opacity 0.08s;
   }
   #hitmarker::before, #hitmarker::after { content: ''; position: absolute; background: #fff; left: 50%; top: 50%; transform: translate(-50%,-50%); }
-  #hitmarker::before { width: 20px; height: 2px; }
-  #hitmarker::after { width: 2px; height: 20px; }
+  #hitmarker::before { width: 22px; height: 2.5px; }
+  #hitmarker::after { width: 2.5px; height: 22px; }
   #hitmarker.crit::before, #hitmarker.crit::after { background: #ff2a55; }
 
   .hud-top {
@@ -305,9 +303,9 @@
   .enemy-hp-fg { height: 100%; background: #ff4d6d; }
   .ally-hp-fg { height: 100%; background: #38bdf8; }
   .offscreen-arrow { position: absolute; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 14px solid #ff4d6d; transform-origin: center; filter: drop-shadow(0 0 4px rgba(255,77,109,0.8)); }
-  .dmg-pop { position: absolute; font-size: 14px; font-weight: 900; color: #fff; text-shadow: 0 1px 3px #000; pointer-events: none; animation: dmgFloat 0.65s ease-out forwards; }
-  .dmg-pop.head { color: #ff2a55; font-size: 18px; }
-  @keyframes dmgFloat { 0% { opacity: 1; transform: translate(-50%, 0) scale(1.1); } 100% { opacity: 0; transform: translate(-50%, -36px) scale(0.85); } }
+  .dmg-pop { position: absolute; font-size: 15px; font-weight: 900; color: #fff; text-shadow: 0 1px 3px #000; pointer-events: none; animation: dmgFloat 0.65s ease-out forwards; }
+  .dmg-pop.head { color: #ff2a55; font-size: 19px; }
+  @keyframes dmgFloat { 0% { opacity: 1; transform: translate(-50%, 0) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -38px) scale(0.85); } }
 
   /* Multi-touch Controls */
   #touch-controls { position: absolute; inset: 0; pointer-events: none; z-index: 25; }
@@ -346,7 +344,7 @@
 <div id="screen-loading" class="screen active">
   <div class="splash-box">
     <div class="splash-logo">먼작귀 라이벌즈 PRO</div>
-    <div class="splash-sub">3D TACTICAL MOBILE FPS · MODULAR EDITION</div>
+    <div class="splash-sub">3D TACTICAL MOBILE FPS · MULTIPLAYER EDITION</div>
     <div class="load-bar-bg"><div id="load-bar-fill"></div></div>
     <div id="load-status">전술 엔진 초기화 중...</div>
   </div>
@@ -369,7 +367,7 @@
     </div>
     <button class="login-btn-guest" onclick="enterAsGuest()">👤 게스트 모드로 바로 시작</button>
     <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);padding-top:4px;">
-      <span>모바일 가로 모드 &amp; 멀티터치 최적화</span>
+      <span>모바일 가로 모드 &amp; 실시간 멀티플레이 지원</span>
       <button class="btn-sm btn-install" id="btn-install-login" onclick="triggerInstallApp()">📲 앱 설치</button>
     </div>
   </div>
@@ -383,10 +381,11 @@
       <span id="ui-account-badge" class="pill">게스트</span>
       <span id="ui-gold" class="pill gold">1,800 G</span>
       <span id="ui-tier" class="pill">브론즈 (100 LP)</span>
-      <button class="btn-sm btn-install" id="btn-install-pwa" onclick="triggerInstallApp()">📲 앱 설치</button>
+      <button class="btn-sm btn-primary" onclick="openMPModal()">🌐 멀티플레이</button>
       <button class="btn-sm btn-gold" onclick="openShop()">🐻 푸우 3D 상점</button>
       <button class="btn-sm" onclick="openRanking()">🏆 랭킹</button>
       <button class="btn-sm" onclick="openAccountModal()">👤 계정</button>
+      <button class="btn-sm btn-install" id="btn-install-pwa" onclick="triggerInstallApp()">📲 앱 설치</button>
       <button class="btn-sm" onclick="goToLoginScreen()">로그아웃</button>
     </div>
   </div>
@@ -437,7 +436,7 @@
         <div class="sec-label">현재 장착 장비</div>
         <div class="loadout-summary" id="loadout-summary"></div>
 
-        <button class="start-btn" onclick="startBattle()">⚔️ 전투 시작</button>
+        <button class="start-btn" onclick="startBattle(false)">⚔️ 솔로/AI 전투 시작</button>
       </div>
     </div>
   </div>
@@ -533,6 +532,38 @@
 </div>
 
 <!-- ==================== MODALS ==================== -->
+<div id="mp-modal" class="modal-backdrop">
+  <div class="modal">
+    <h2><span>🌐 실시간 멀티플레이 (1v1 · 3v3)</span><button class="btn-sm" onclick="closeModal('mp-modal')">닫기</button></h2>
+    <div style="font-size:11px;color:var(--accent);font-weight:700;margin-bottom:6px;" id="mp-status-text">Firebase DB 주소를 입력하면 온라인 멀티플레이 &amp; 공용 랭킹이 활성화됩니다.</div>
+    <div class="input-row" style="margin-bottom:12px;">
+      <input type="text" id="mp-fb-url" placeholder="https://내프로젝트-default-rtdb.firebaseio.com">
+      <button class="btn-sm btn-primary" onclick="saveAndConnectFB()">연결</button>
+    </div>
+
+    <div id="mp-entry-box" style="display:flex;flex-direction:column;gap:10px;">
+      <button class="btn-sm btn-gold" style="padding:12px;font-size:14px;" onclick="createMPRoom()">🏠 새 방 만들기 (현재 선택된 모드/맵)</button>
+      <div class="input-row">
+        <input type="text" id="mp-code-input" placeholder="친구 방 코드 4자리 입력 (예: 4829)" maxlength="4" inputmode="numeric">
+        <button class="btn-sm btn-primary" style="padding:0 18px;" onclick="joinMPRoom()">방 참가</button>
+      </div>
+    </div>
+
+    <div id="mp-room-box" style="display:none;flex-direction:column;gap:10px;">
+      <div class="loadout-summary" style="text-align:center;">
+        <div style="font-size:11px;color:var(--muted);">친구에게 이 4자리 코드를 알려주세요</div>
+        <div id="mp-room-code-disp" style="font-size:32px;font-weight:900;letter-spacing:6px;color:var(--gold);">0000</div>
+        <div id="mp-room-meta" style="font-size:12px;color:var(--accent);"></div>
+      </div>
+      <div id="mp-room-players" class="loadout-summary" style="font-size:12px;gap:6px;"></div>
+      <div style="display:flex;gap:8px;">
+        <button id="mp-start-btn" class="btn-sm btn-install" style="flex:1;padding:12px;font-size:14px;" onclick="startMPBattleHost()">⚔️ 멀티 전투 시작</button>
+        <button class="btn-sm" style="padding:12px;" onclick="leaveMPRoom()">방 나가기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="account-modal" class="modal-backdrop">
   <div class="modal">
     <h2><span>👤 아이디 · 계정 관리</span><button class="btn-sm" onclick="closeModal('account-modal')">닫기</button></h2>
@@ -553,6 +584,7 @@
       <button class="btn-sm" id="rk-mode-1v1" onclick="setRankFilter('1v1')">경쟁전 1v1</button>
       <button class="btn-sm" id="rk-mode-3v3" onclick="setRankFilter('3v3')">팀전 3v3</button>
       <button class="btn-sm" id="rk-mode-mirror" onclick="setRankFilter('mirror')">거울 모드</button>
+      <button class="btn-sm btn-primary" id="rk-online-toggle" onclick="toggleRankOnline()">🌐 온라인 랭킹</button>
       <button class="btn-sm btn-gold" id="rk-npc-toggle" onclick="toggleRankNpc()" style="margin-left:auto">NPC 포함</button>
     </div>
     <table class="rank-table">
@@ -586,12 +618,12 @@
 <script src="./weapons.js"></script>
 <script src="./gears.js"></script>
 <script src="./maps.js"></script>
+<script src="./multiplayer.js"></script>
 
 <!-- ==================== CORE ENGINE ==================== -->
 <script>
 'use strict';
 
-/* Shared Globals for External Modules (weapons.js, gears.js, maps.js) */
 var charScene = null, charCamera = null, charRenderer = null, charPreviewMesh = null;
 var shopScene = null, shopCamera = null, shopRenderer = null, shopPedestalGroup = null, shopItemMesh = null, poohGroup = null;
 var battleScene = null, battleCamera = null, battleRenderer = null;
@@ -678,6 +710,7 @@ let shopTab = 'weapons';
 let shopSelectedId = 'k2';
 let rankModeFilter = '1v1';
 let rankIncludeNpc = true;
+let rankOnlineMode = false;
 
 function createDefaultAccount(id) {
   const gearsInit = {};
@@ -714,7 +747,6 @@ function showToast(msg) {
   showToast._t = setTimeout(() => { el.style.display = 'none'; }, 2400);
 }
 
-/* Screen Switcher */
 function showScreen(screenId) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(screenId).classList.add('active');
@@ -727,22 +759,15 @@ function showScreen(screenId) {
 }
 
 function renderLoginQuickList() {
-  const box = document.getElementById('login-quick-list');
-  box.innerHTML = '';
+  const box = document.getElementById('login-quick-list'); box.innerHTML = '';
   const ids = Object.keys(db.accounts).filter(k => k !== '게스트');
   if (ids.length === 0) {
     box.innerHTML = '<span style="font-size:11px;color:var(--muted)">아직 등록된 아이디가 없습니다. 위에서 새로 가입해 보세요!</span>';
     return;
   }
   ids.forEach(id => {
-    const b = document.createElement('button');
-    b.className = 'btn-sm btn-primary';
-    b.textContent = `👤 ${id}`;
-    b.onclick = () => {
-      db.currentId = id; saveDB();
-      showToast(`'${id}' 계정으로 로그인했습니다.`);
-      showScreen('screen-lobby');
-    };
+    const b = document.createElement('button'); b.className = 'btn-sm btn-primary'; b.textContent = `👤 ${id}`;
+    b.onclick = () => { db.currentId = id; saveDB(); if (typeof syncOnlineRanking === 'function') syncOnlineRanking(); showToast(`'${id}' 계정으로 로그인했습니다.`); showScreen('screen-lobby'); };
     box.appendChild(b);
   });
 }
@@ -750,25 +775,15 @@ function renderLoginQuickList() {
 function submitMainLogin() {
   const raw = document.getElementById('login-id-input').value.trim();
   if (raw.length < 2) { showToast('아이디는 2글자 이상 입력하세요.'); return; }
-  if (!db.accounts[raw]) {
-    db.accounts[raw] = createDefaultAccount(raw);
-    showToast(`신규 계정 '${raw}' 가입 완료!`);
-  } else {
-    showToast(`'${raw}'님 환영합니다!`);
-  }
+  if (!db.accounts[raw]) { db.accounts[raw] = createDefaultAccount(raw); showToast(`신규 계정 '${raw}' 가입 완료!`); }
+  else showToast(`'${raw}'님 환영합니다!`);
   db.currentId = raw; saveDB();
+  if (typeof syncOnlineRanking === 'function') syncOnlineRanking();
   showScreen('screen-lobby');
 }
 
-function enterAsGuest() {
-  db.currentId = '게스트'; saveDB();
-  showToast('게스트 모드로 입장했습니다.');
-  showScreen('screen-lobby');
-}
-
-function goToLoginScreen() {
-  showScreen('screen-login');
-}
+function enterAsGuest() { db.currentId = '게스트'; saveDB(); showToast('게스트 모드로 입장했습니다.'); showScreen('screen-lobby'); }
+function goToLoginScreen() { showScreen('screen-login'); }
 
 /* ==================== WEB AUDIO SYNTHESIZER ==================== */
 let audioCtx = null;
@@ -813,8 +828,13 @@ function playSound(type) {
     } else if (type === 'hit' || type === 'headshot') {
       const osc = audioCtx.createOscillator(); osc.type = 'triangle';
       osc.frequency.setValueAtTime(type === 'headshot' ? 1280 : 720, now);
-      g.gain.setValueAtTime(0.18, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-      osc.connect(g); osc.start(now); osc.stop(now + 0.08);
+      g.gain.setValueAtTime(0.22, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.connect(g); osc.start(now); osc.stop(now + 0.09);
+    } else if (type === 'slashHit') {
+      const osc = audioCtx.createOscillator(); osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(640, now); osc.frequency.exponentialRampToValueAtTime(110, now + 0.15);
+      g.gain.setValueAtTime(0.28, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(g); osc.start(now); osc.stop(now + 0.16);
     } else if (type === 'melee' || type === 'flame') {
       const osc = audioCtx.createOscillator(); osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(type === 'flame' ? 110 : 420, now);
@@ -834,8 +854,7 @@ function playSound(type) {
 /* ==================== 512x512 PBR TEXTURES & MATERIALS ==================== */
 function makeCanvasTex(drawFn, repX, repY) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 512;
-  const ctx = c.getContext('2d');
-  drawFn(ctx, 512, 512);
+  const ctx = c.getContext('2d'); drawFn(ctx, 512, 512);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repX || 1, repY || 1);
@@ -850,8 +869,7 @@ function initPBRTextures() {
     ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 6500; i++) {
       const v = 24 + Math.floor(Math.random() * 36);
-      ctx.fillStyle = `rgba(${v},${v + 4},${v + 9},0.45)`;
-      ctx.fillRect(Math.random() * w, Math.random() * h, 4 + Math.random() * 22, 1);
+      ctx.fillStyle = `rgba(${v},${v + 4},${v + 9},0.45)`; ctx.fillRect(Math.random() * w, Math.random() * h, 4 + Math.random() * 22, 1);
     }
   });
   PBR_TEXTURES.bump = makeCanvasTex((ctx, w, h) => {
@@ -862,20 +880,16 @@ function initPBRTextures() {
     }
   });
   PBR_TEXTURES.picatinny = makeCanvasTex((ctx, w, h) => {
-    ctx.fillStyle = '#202020'; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#e5e5e5';
+    ctx.fillStyle = '#202020'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#e5e5e5';
     for (let y = 0; y < h; y += 32) ctx.fillRect(0, y, w, 18);
   });
   PBR_TEXTURES.polymer = makeCanvasTex((ctx, w, h) => {
-    ctx.fillStyle = '#1b1f24'; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#262b33';
+    ctx.fillStyle = '#1b1f24'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#262b33';
     for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) if (((x + y) / 8) % 2 === 0) ctx.fillRect(x, y, 4, 4);
   });
   PBR_TEXTURES.wood = makeCanvasTex((ctx, w, h) => {
     ctx.fillStyle = '#5a2e14'; ctx.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 2) {
-      ctx.fillStyle = y % 4 === 0 ? '#45210c' : '#733e1c'; ctx.fillRect(0, y, w, 2);
-    }
+    for (let y = 0; y < h; y += 2) { ctx.fillStyle = y % 4 === 0 ? '#45210c' : '#733e1c'; ctx.fillRect(0, y, w, 2); }
     ctx.strokeStyle = 'rgba(18,8,2,0.36)'; ctx.lineWidth = 1.2;
     for (let i = -512; i < 1024; i += 10) {
       ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 512, 512); ctx.stroke();
@@ -896,8 +910,7 @@ function initPBRTextures() {
     ctx.font = 'bold 26px monospace'; ctx.fillText('LOT 88-K2 EXPLOSIVE', 36, 315);
   });
   PBR_TEXTURES.hazard = makeCanvasTex((ctx, w, h) => {
-    ctx.fillStyle = '#eab308'; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#18181b';
+    ctx.fillStyle = '#eab308'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#18181b';
     for (let i = -512; i < 1024; i += 64) {
       ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 32, 0); ctx.lineTo(i - 224, 512); ctx.lineTo(i - 256, 512); ctx.closePath(); ctx.fill();
     }
@@ -920,8 +933,7 @@ function initPBRTextures() {
     ctx.fillStyle = '#3d5a2e'; ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 12000; i++) {
       const g = 70 + Math.floor(Math.random() * 55);
-      ctx.fillStyle = `rgb(${Math.floor(g * 0.65)},${g},${Math.floor(g * 0.42)})`;
-      ctx.fillRect(Math.random() * w, Math.random() * h, 2, 5);
+      ctx.fillStyle = `rgb(${Math.floor(g * 0.65)},${g},${Math.floor(g * 0.42)})`; ctx.fillRect(Math.random() * w, Math.random() * h, 2, 5);
     }
   }, 20, 20);
   PBR_TEXTURES.sand = makeCanvasTex((ctx, w, h) => {
@@ -1116,8 +1128,7 @@ function renderTopbar() {
 }
 
 function renderCharacterGrid() {
-  const grid = document.getElementById('char-grid');
-  grid.innerHTML = '';
+  const grid = document.getElementById('char-grid'); grid.innerHTML = '';
   CHARACTERS.forEach(c => {
     const div = document.createElement('div');
     div.className = 'char-card' + (c.id === selectedCharId ? ' selected' : '');
@@ -1173,8 +1184,7 @@ function renderLobbyOptions() {
 function openShop() {
   document.getElementById('tab-weapons').textContent = `군용 무기 (${WEAPONS.length}종)`;
   document.getElementById('tab-gear').textContent = `전술 장구류 (${GEARS.length}종)`;
-  showScreen('screen-shop');
-  renderShopUI();
+  showScreen('screen-shop'); renderShopUI();
   setTimeout(() => { resizeShopRenderer(); updateShopModel(); }, 30);
 }
 function closeShop() { showScreen('screen-lobby'); }
@@ -1196,60 +1206,40 @@ function renderShopUI() {
       const div = document.createElement('div');
       div.className = 'shop-item' + (shopSelectedId === w.id ? ' selected' : '');
       div.onclick = () => { shopSelectedId = w.id; renderShopUI(); updateShopModel(); };
-      div.innerHTML = `
-        <div class="iname"><span>[${w.slot}] ${w.name}</span><span style="color:${owned ? 'var(--green)' : 'var(--gold)'}">${owned ? '보유중' : w.price + 'G'}</span></div>
-        <div class="imeta">피해 ${w.dmg} · ${w.fullName}</div>
-      `;
+      div.innerHTML = `<div class="iname"><span>[${w.slot}] ${w.name}</span><span style="color:${owned ? 'var(--green)' : 'var(--gold)'}">${owned ? '보유중' : w.price + 'G'}</span></div><div class="imeta">피해 ${w.dmg} · ${w.fullName}</div>`;
       list.appendChild(div);
     });
     const cur = WEAPONS.find(w => w.id === shopSelectedId) || WEAPONS[0];
     const owned = acc.ownedWeapons.includes(cur.id);
-    document.getElementById('shop-detail').innerHTML = `
-      <div style="font-size:12px;"><b style="color:var(--accent)">${cur.fullName}</b><div style="color:var(--muted);font-size:11px;">${cur.desc}</div></div>
-      <button class="btn-sm ${owned ? '' : 'btn-gold'}" onclick="buyWeapon('${cur.id}')">${owned ? '장착 완료' : cur.price + ' G 구매'}</button>
-    `;
+    document.getElementById('shop-detail').innerHTML = `<div style="font-size:12px;"><b style="color:var(--accent)">${cur.fullName}</b><div style="color:var(--muted);font-size:11px;">${cur.desc}</div></div><button class="btn-sm ${owned ? '' : 'btn-gold'}" onclick="buyWeapon('${cur.id}')">${owned ? '장착 완료' : cur.price + ' G 구매'}</button>`;
   } else {
     GEARS.forEach(g => {
-      const lv = acc.gears[g.id] || 0;
-      const cost = g.basePrice * (lv + 1);
+      const lv = acc.gears[g.id] || 0, cost = g.basePrice * (lv + 1);
       const div = document.createElement('div');
       div.className = 'shop-item' + (shopSelectedId === g.id ? ' selected' : '');
       div.onclick = () => { shopSelectedId = g.id; renderShopUI(); updateShopModel(); };
-      div.innerHTML = `
-        <div class="iname"><span>${g.name}</span><span style="color:var(--gold)">★${lv}/${g.maxLv}</span></div>
-        <div class="imeta">${lv >= g.maxLv ? '최대 강화' : cost + 'G 강화'}</div>
-      `;
+      div.innerHTML = `<div class="iname"><span>${g.name}</span><span style="color:var(--gold)">★${lv}/${g.maxLv}</span></div><div class="imeta">${lv >= g.maxLv ? '최대 강화' : cost + 'G 강화'}</div>`;
       list.appendChild(div);
     });
     const cur = GEARS.find(g => g.id === shopSelectedId) || GEARS[0];
-    const lv = acc.gears[cur.id] || 0;
-    const cost = cur.basePrice * (lv + 1);
-    document.getElementById('shop-detail').innerHTML = `
-      <div style="font-size:12px;"><b style="color:var(--gold)">${cur.name} (★${lv})</b><div style="color:var(--muted);font-size:11px;">${cur.desc}</div></div>
-      <button class="btn-sm ${lv >= cur.maxLv ? '' : 'btn-gold'}" onclick="upgradeGear('${cur.id}')">${lv >= cur.maxLv ? 'MAX' : cost + ' G 강화'}</button>
-    `;
+    const lv = acc.gears[cur.id] || 0, cost = cur.basePrice * (lv + 1);
+    document.getElementById('shop-detail').innerHTML = `<div style="font-size:12px;"><b style="color:var(--gold)">${cur.name} (★${lv})</b><div style="color:var(--muted);font-size:11px;">${cur.desc}</div></div><button class="btn-sm ${lv >= cur.maxLv ? '' : 'btn-gold'}" onclick="upgradeGear('${cur.id}')">${lv >= cur.maxLv ? 'MAX' : cost + ' G 강화'}</button>`;
   }
 }
 
 function buyWeapon(id) {
-  const acc = getAcc(), w = WEAPONS.find(x => x.id === id);
-  if (!w) return;
+  const acc = getAcc(), w = WEAPONS.find(x => x.id === id); if (!w) return;
   if (acc.ownedWeapons.includes(id)) { showToast('이미 보유 중인 무기입니다.'); return; }
   if (acc.gold < w.price) { showToast('골드(G)가 부족합니다!'); return; }
-  acc.gold -= w.price; acc.ownedWeapons.push(id);
-  saveDB(); playSound('heal'); showToast(`${w.fullName} 구매 완료!`);
+  acc.gold -= w.price; acc.ownedWeapons.push(id); saveDB(); playSound('heal'); showToast(`${w.fullName} 구매 완료!`);
   renderShopUI(); renderLobbyOptions();
 }
 
 function upgradeGear(id) {
-  const acc = getAcc(), g = GEARS.find(x => x.id === id);
-  if (!g) return;
-  const lv = acc.gears[id] || 0;
-  if (lv >= g.maxLv) { showToast('이미 최대 등급(★5)입니다.'); return; }
-  const cost = g.basePrice * (lv + 1);
-  if (acc.gold < cost) { showToast('골드(G)가 부족합니다!'); return; }
-  acc.gold -= cost; acc.gears[id] = lv + 1;
-  saveDB(); playSound('heal'); showToast(`${g.name} ★${lv + 1} 강화 성공!`);
+  const acc = getAcc(), g = GEARS.find(x => x.id === id); if (!g) return;
+  const lv = acc.gears[id] || 0; if (lv >= g.maxLv) { showToast('이미 최대 등급(★5)입니다.'); return; }
+  const cost = g.basePrice * (lv + 1); if (acc.gold < cost) { showToast('골드(G)가 부족합니다!'); return; }
+  acc.gold -= cost; acc.gears[id] = lv + 1; saveDB(); playSound('heal'); showToast(`${g.name} ★${lv + 1} 강화 성공!`);
   renderShopUI(); renderLobbyOptions();
 }
 
@@ -1260,8 +1250,7 @@ function renderAccountModal() {
   const list = document.getElementById('account-list'); list.innerHTML = '';
   Object.keys(db.accounts).forEach(id => {
     const b = document.createElement('button');
-    b.className = 'btn-sm' + (id === db.currentId ? ' btn-primary' : '');
-    b.textContent = id;
+    b.className = 'btn-sm' + (id === db.currentId ? ' btn-primary' : ''); b.textContent = id;
     b.onclick = () => { db.currentId = id; saveDB(); renderTopbar(); renderLobbyOptions(); renderAccountModal(); showToast(`${id} 계정으로 전환됨`); };
     list.appendChild(b);
   });
@@ -1281,8 +1270,19 @@ function loginOrRegister() {
   db.currentId = raw; saveDB(); renderTopbar(); renderLobbyOptions(); renderAccountModal();
 }
 
-function openRanking() { document.getElementById('ranking-modal').classList.add('active'); renderRanking(); }
+function openRanking() {
+  document.getElementById('ranking-modal').classList.add('active');
+  if (rankOnlineMode && typeof fetchOnlineRankings === 'function') fetchOnlineRankings(() => renderRanking());
+  else renderRanking();
+}
 function setRankFilter(mode) { rankModeFilter = mode; renderRanking(); }
+function toggleRankOnline() {
+  rankOnlineMode = !rankOnlineMode;
+  const btn = document.getElementById('rk-online-toggle');
+  if (btn) btn.textContent = rankOnlineMode ? '📱 로컬 랭킹 보기' : '🌐 온라인 랭킹';
+  if (rankOnlineMode && typeof fetchOnlineRankings === 'function') fetchOnlineRankings(() => renderRanking());
+  else renderRanking();
+}
 function toggleRankNpc() {
   rankIncludeNpc = !rankIncludeNpc;
   document.getElementById('rk-npc-toggle').textContent = rankIncludeNpc ? 'NPC 포함' : '등록 아이디만 보기';
@@ -1290,7 +1290,12 @@ function toggleRankNpc() {
 }
 function renderRanking() {
   ['1v1', '3v3', 'mirror'].forEach(m => document.getElementById('rk-mode-' + m).classList.toggle('btn-primary', rankModeFilter === m));
-  let rows = Object.values(db.accounts).map(a => ({ id: a.id, lp: a.lp[rankModeFilter] || 0, wins: a.wins, losses: a.losses, kills: a.kills, isMe: a.id === db.currentId }));
+  let rows = [];
+  if (rankOnlineMode && window.MP && window.MP.onlineRankings.length > 0) {
+    rows = window.MP.onlineRankings.map(a => ({ id: a.id + ' 🌐', lp: (a.lp && a.lp[rankModeFilter]) || 0, wins: a.wins || 0, losses: a.losses || 0, kills: a.kills || 0, isMe: a.id === db.currentId }));
+  } else {
+    rows = Object.values(db.accounts).map(a => ({ id: a.id, lp: a.lp[rankModeFilter] || 0, wins: a.wins, losses: a.losses, kills: a.kills, isMe: a.id === db.currentId }));
+  }
   if (rankIncludeNpc) NPC_RANKERS.forEach(n => rows.push({ id: n.id + ' (NPC)', lp: n.lp[rankModeFilter], wins: n.wins, losses: n.losses, kills: n.kills, isMe: false }));
   rows.sort((a, b) => b.lp - a.lp);
   document.getElementById('rank-tbody').innerHTML = rows.map((r, i) => {
@@ -1299,7 +1304,7 @@ function renderRanking() {
   }).join('');
 }
 
-/* ==================== WEBGL SCENES (INDEPENDENT TRY/CATCH) ==================== */
+/* ==================== WEBGL SCENES ==================== */
 function initCharScene() {
   try {
     const canvas = document.getElementById('char-canvas');
@@ -1398,21 +1403,13 @@ function updateShopModel() {
 }
 
 /* ==================== BATTLE SCENE & SHARED MAP HELPERS ==================== */
-function clearGroup(grp) {
-  if (!grp) return;
-  while (grp.children.length) grp.remove(grp.children[0]);
-}
+function clearGroup(grp) { if (!grp) return; while (grp.children.length) grp.remove(grp.children[0]); }
 
 function addColliderBox(x, y, z, w, h, d, mat, addMesh) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   mesh.position.set(x, y, z);
   if (addMesh !== false) mapGroup.add(mesh);
-  mapColliders.push({
-    minX: x - w / 2, maxX: x + w / 2,
-    minY: y - h / 2, maxY: y + h / 2,
-    minZ: z - d / 2, maxZ: z + d / 2,
-    mesh
-  });
+  mapColliders.push({ minX: x - w / 2, maxX: x + w / 2, minY: y - h / 2, maxY: y + h / 2, minZ: z - d / 2, maxZ: z + d / 2, mesh });
   colliderMeshes.push(mesh);
   return mesh;
 }
@@ -1426,8 +1423,7 @@ function initBattleScene() {
 
     battleCamera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 320);
     viewmodelGroup = new THREE.Group();
-    vmLight = new THREE.PointLight(0xffffff, 0.85, 4);
-    vmLight.position.set(0.3, 0.4, 0.3);
+    vmLight = new THREE.PointLight(0xffffff, 0.85, 4); vmLight.position.set(0.3, 0.4, 0.3);
     battleCamera.add(viewmodelGroup); battleCamera.add(vmLight);
     battleScene.add(battleCamera);
 
@@ -1439,6 +1435,84 @@ function initBattleScene() {
     battleScene.add(mapGroup, entitiesGroup, fxGroup);
     battleRenderer.setSize(window.innerWidth, window.innerHeight, false);
   } catch (e) { console.warn('battleScene init error:', e); }
+}
+
+/* ==================== ENEMY HIT EFFECTS (BULLET & BAYONET SLASH) ==================== */
+function spawnHitRingFX(pos, color, scale) {
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.28 * (scale || 1), 0.045, 6, 16),
+    new THREE.MeshBasicMaterial({ color: color || 0xff2a55, transparent: true, opacity: 0.92 })
+  );
+  ring.position.copy(pos);
+  ring.lookAt(battleCamera.position);
+  fxGroup.add(ring);
+  particles.push({ mesh: ring, vel: new THREE.Vector3(0, 0.3, 0), expandRate: 4.5, life: 0.22 });
+}
+
+function spawnSlashArcFX(pos) {
+  const arc = new THREE.Mesh(
+    new THREE.TorusGeometry(0.62, 0.055, 6, 18, Math.PI * 0.95),
+    new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.95 })
+  );
+  arc.position.copy(pos);
+  arc.lookAt(battleCamera.position);
+  arc.rotation.z = (Math.random() - 0.5) * 1.4;
+  fxGroup.add(arc);
+  particles.push({ mesh: arc, vel: new THREE.Vector3(0, 0.2, 0), expandRate: 3.2, life: 0.20 });
+}
+
+function triggerEntityHitEffect(ent, hitPos, hitDir, isHead, isMelee) {
+  if (!ent || !ent.mesh) return;
+  ent.hitFlashTimer = 0.16;
+  ent.flinchTimer = isMelee ? 0.28 : 0.18;
+  const flashHex = isHead ? 0xffe066 : (isMelee ? 0x00e5ff : 0xff1e42);
+  ent.mesh.traverse(obj => {
+    if (obj.isMesh && obj.material && obj.material.emissive) {
+      if (!obj.userData._clonedMat) {
+        obj.material = obj.material.clone();
+        obj.userData._clonedMat = true;
+      }
+      obj.material.emissive.setHex(flashHex);
+      obj.material.emissiveIntensity = 0.95;
+    }
+  });
+  if (!ent.isRemote && hitDir) {
+    const kb = isMelee ? 1.15 : 0.35;
+    ent.pos.x += hitDir.x * kb;
+    ent.pos.z += hitDir.z * kb;
+    resolveHorizontalCollision(ent.pos, 0.55);
+  }
+  const fxPos = hitPos || ent.pos.clone().add(new THREE.Vector3(0, 1.1, 0));
+  if (isMelee) {
+    spawnSlashArcFX(fxPos);
+    spawnHitRingFX(fxPos, 0xff2a55, 1.35);
+    spawnImpactFX(fxPos, 0xff2a55, 12);
+    playSound('slashHit');
+  } else {
+    spawnHitRingFX(fxPos, isHead ? 0xfacc15 : 0xff2a55, isHead ? 1.4 : 0.95);
+    spawnImpactFX(fxPos, isHead ? 0xfacc15 : 0xff2a55, isHead ? 12 : 8);
+  }
+}
+
+function updateEntityHitReaction(ent, dt) {
+  if (!ent || !ent.mesh) return;
+  if (ent.hitFlashTimer > 0) {
+    ent.hitFlashTimer -= dt;
+    if (ent.hitFlashTimer <= 0) {
+      ent.mesh.traverse(obj => {
+        if (obj.isMesh && obj.material && obj.material.emissive) {
+          obj.material.emissive.setHex(0x000000);
+          obj.material.emissiveIntensity = 0;
+        }
+      });
+    }
+  }
+  if (ent.flinchTimer > 0) {
+    ent.flinchTimer -= dt;
+    ent.mesh.rotation.x = -Math.sin(Math.max(0, ent.flinchTimer) * 14) * 0.38;
+  } else {
+    ent.mesh.rotation.x = 0;
+  }
 }
 
 /* ==================== PHYSICS, RAYCASTING, BATTLE & AI ==================== */
@@ -1511,7 +1585,7 @@ function equipWeaponSlot(idx) {
   renderWeaponSlotsHUD(); updateAmmoHUD();
 }
 
-function startBattle() {
+function startBattle(isMP) {
   ensureAudio();
   try {
     if (document.documentElement.requestFullscreen && ('ontouchstart' in window)) document.documentElement.requestFullscreen().catch(() => {});
@@ -1534,17 +1608,22 @@ function startBattle() {
   WEAPONS.forEach(w => { player.ammo[w.id] = w.mag; player.reserve[w.id] = w.reserve; });
 
   const half = currentMap.size / 2;
-  player.pos.set(0, 1.7, half - 10); player.vel.set(0, 0, 0);
-  player.yaw = 0; player.pitch = 0;
+  const isMpMode = !!isMP && window.MP && window.MP.active;
+  const spawnZ = (isMpMode && window.MP.myTeam === 'enemy') ? -(half - 10) : (half - 10);
+  player.pos.set(0, 1.7, spawnZ); player.vel.set(0, 0, 0);
+  player.yaw = (isMpMode && window.MP.myTeam === 'enemy') ? Math.PI : 0; player.pitch = 0;
 
   allyScore = 0; enemyScore = 0; playerKills = 0; playerDeaths = 0; matchTimer = 180;
   projectiles = []; particles = []; agents = [];
+  if (window.MP) window.MP.remotePlayers = {};
 
   const mode = MODES.find(m => m.id === selectedModeId) || MODES[0];
-  document.getElementById('hud-mode-name').textContent = `${mode.name} · ${currentMap.name}`;
+  document.getElementById('hud-mode-name').textContent = `${isMpMode ? '🌐 멀티 ' : ''}${mode.name} · ${currentMap.name}`;
 
-  for (let i = 0; i < mode.allies - 1; i++) spawnAgent('ally', i, mode);
-  for (let i = 0; i < mode.enemies; i++) spawnAgent('enemy', i, mode);
+  if (!isMpMode) {
+    for (let i = 0; i < mode.allies - 1; i++) spawnAgent('ally', i, mode);
+    for (let i = 0; i < mode.enemies; i++) spawnAgent('enemy', i, mode);
+  }
 
   equipWeaponSlot(0); updateBattleHUD();
   inBattle = true;
@@ -1566,7 +1645,8 @@ function spawnAgent(team, idx, mode) {
     charData, mesh, pos: new THREE.Vector3(startX, 0, startZ), vel: new THREE.Vector3(),
     hp: charData.hp, maxHp: charData.hp, laneX: (idx % 3 - 1) * (currentMap.size * 0.24),
     strafeDir: Math.random() > 0.5 ? 1 : -1, strafeTimer: 1.5, fireCd: 0.6 + Math.random(),
-    burstLeft: 0, slowTimer: 0, dead: false, respawnTimer: 0, runPhase: Math.random() * 6
+    burstLeft: 0, slowTimer: 0, dead: false, respawnTimer: 0, runPhase: Math.random() * 6,
+    hitFlashTimer: 0, flinchTimer: 0
   });
 }
 
@@ -1574,7 +1654,9 @@ function respawnEntity(ent, isPlayer) {
   const half = currentMap.size / 2;
   if (isPlayer) {
     player.dead = false; player.hp = player.maxHp;
-    player.pos.set((Math.random() - 0.5) * 12, 1.7, half - 10); player.vel.set(0, 0, 0);
+    const isMpEnemy = window.MP && window.MP.active && window.MP.myTeam === 'enemy';
+    player.pos.set((Math.random() - 0.5) * 12, 1.7, isMpEnemy ? -(half - 10) : (half - 10));
+    player.vel.set(0, 0, 0);
   } else {
     ent.dead = false; ent.hp = ent.maxHp;
     ent.pos.set((Math.random() - 0.5) * 14, 0, ent.team === 'ally' ? (half - 10) : -(half - 10));
@@ -1584,6 +1666,7 @@ function respawnEntity(ent, isPlayer) {
 
 function exitBattle() {
   inBattle = false;
+  if (window.MP && window.MP.active) leaveMPRoom();
   if (document.pointerLockElement) document.exitPointerLock();
   showScreen('screen-lobby');
 }
@@ -1610,12 +1693,18 @@ function explodeAoE(pos, radius, maxDmg, isFlash, ownerTeam) {
     player.flashTimer = Math.max(0.5, 2.6 * (1 - (getAcc().gears.goggles || 0) * 0.12));
     player.slowTimer = 2.0;
   }
-  agents.forEach(a => {
+  const allTargets = agents.concat(window.MP && window.MP.active ? Object.values(window.MP.remotePlayers) : []);
+  allTargets.forEach(a => {
     if (a.dead) return;
     const d = a.pos.distanceTo(pos);
     if (d < radius) {
       if (isFlash) a.slowTimer = 3.5;
-      if (a.team !== ownerTeam) damageAgent(a, Math.round(maxDmg * (1 - d / radius)), false, ownerTeam === 'ally');
+      if (a.team !== ownerTeam) {
+        const dmg = Math.round(maxDmg * (1 - d / radius));
+        triggerEntityHitEffect(a, a.pos.clone().add(new THREE.Vector3(0, 1.1, 0)), null, false, false);
+        if (a.isRemote && typeof mpSendHitToRemote === 'function') mpSendHitToRemote(a.key, dmg, false, false);
+        else damageAgent(a, dmg, false, ownerTeam === 'ally');
+      }
     }
   });
   if (ownerTeam === 'enemy' && !player.dead) {
@@ -1672,8 +1761,9 @@ function damagePlayer(rawDmg, isHead) {
   const vig = document.getElementById('damage-vignette'); vig.style.opacity = '1';
   clearTimeout(damagePlayer._t); damagePlayer._t = setTimeout(() => { vig.style.opacity = '0'; }, 220);
   if (player.hp <= 0) {
-    player.dead = true; player.respawnTimer = 3.5; playerDeaths++; enemyScore++;
-    addKillfeed(`적군 🔫 ${getAcc().id}`); checkMatchEnd();
+    player.dead = true; player.respawnTimer = 3.5; playerDeaths++;
+    if (!(window.MP && window.MP.active)) { enemyScore++; addKillfeed(`적군 🔫 ${getAcc().id}`); }
+    checkMatchEnd();
   }
 }
 
@@ -1693,6 +1783,7 @@ function endMatch(win) {
   else { acc.losses++; acc.streak = 0; }
   acc.lp[selectedModeId] = Math.max(0, (acc.lp[selectedModeId] || 0) + lpDelta);
   saveDB();
+  if (typeof syncOnlineRanking === 'function') syncOnlineRanking();
 
   const rt = document.getElementById('res-title');
   rt.textContent = win ? '승리! VICTORY' : '패배 DEFEAT';
@@ -1756,20 +1847,30 @@ function playerFire() {
 
   const wallHit = raycastWorld(origin, dir, w.range);
   const maxHitDist = wallHit ? wallHit.distance : w.range;
-  let hitAgent = null, hitHead = false, bestDist = maxHitDist;
-  for (const a of agents) {
+  const targets = agents.concat(window.MP && window.MP.active ? Object.values(window.MP.remotePlayers) : []);
+  let hitTarget = null, hitHead = false, bestDist = maxHitDist;
+  for (const a of targets) {
     if (a.dead || a.team === 'ally') continue;
     const toA = a.pos.clone().add(new THREE.Vector3(0, 1.0, 0)).sub(origin);
     const proj = toA.dot(dir);
     if (proj <= 0 || proj >= bestDist) continue;
     const closest = origin.clone().addScaledVector(dir, proj);
-    if (Math.hypot(closest.x - a.pos.x, closest.z - a.pos.z) < 0.65 && closest.y >= a.pos.y && closest.y <= a.pos.y + 1.85) {
-      bestDist = proj; hitAgent = a; hitHead = closest.y > a.pos.y + 1.25;
+    if (Math.hypot(closest.x - a.pos.x, closest.z - a.pos.z) < 0.72 && closest.y >= a.pos.y && closest.y <= a.pos.y + 1.90) {
+      bestDist = proj; hitTarget = a; hitHead = closest.y > a.pos.y + 1.25;
     }
   }
-  if (hitAgent) {
-    damageAgent(hitAgent, Math.round(w.dmg * player.atkMul * (hitHead ? 1.65 : 1.0)), hitHead, true);
-    spawnImpactFX(origin.clone().addScaledVector(dir, bestDist), 0xff4d6d, 5);
+  if (hitTarget) {
+    const dmg = Math.round(w.dmg * player.atkMul * (hitHead ? 1.65 : 1.0));
+    const impactPt = origin.clone().addScaledVector(dir, bestDist);
+    triggerEntityHitEffect(hitTarget, impactPt, dir, hitHead, w.type === 'melee');
+    if (hitTarget.isRemote) {
+      showHitmarker(hitHead);
+      if (w.type !== 'melee') playSound(hitHead ? 'headshot' : 'hit');
+      showDamagePopup(impactPt, dmg, hitHead);
+      if (typeof mpSendHitToRemote === 'function') mpSendHitToRemote(hitTarget.key, dmg, hitHead, w.type === 'melee');
+    } else {
+      damageAgent(hitTarget, dmg, hitHead, true);
+    }
   } else if (wallHit && w.type !== 'melee') {
     spawnImpactFX(wallHit.point, 0xfef08a, 5); playSound('ricochet');
   }
@@ -2027,6 +2128,7 @@ function updateBattle(dt) {
       const fl = getFloorHeight(a.pos.x, a.pos.z, a.pos.y + 1.5);
       if (a.pos.y <= fl) { a.pos.y = fl; a.vel.y = 0; }
       a.mesh.position.copy(a.pos); a.mesh.rotation.y = Math.atan2(toT.x, toT.z);
+      updateEntityHitReaction(a, dt);
       a.runPhase += dt * 10;
       const legL = a.mesh.getObjectByName('legL'), legR = a.mesh.getObjectByName('legR');
       const armL = a.mesh.getObjectByName('armL'), armR = a.mesh.getObjectByName('armR');
@@ -2038,7 +2140,10 @@ function updateBattle(dt) {
         if (Math.random() < Math.max(0.28, 0.72 - flatDist * 0.008)) {
           const dmg = Math.round(14 * a.charData.atk);
           if (targetIsPlayer) damagePlayer(dmg, Math.random() < 0.12);
-          else if (targetAgent) damageAgent(targetAgent, dmg, false, false);
+          else if (targetAgent) {
+            triggerEntityHitEffect(targetAgent, targetAgent.pos.clone().add(new THREE.Vector3(0, 1.1, 0)), toT.clone().normalize(), false, false);
+            damageAgent(targetAgent, dmg, false, false);
+          }
         }
       }
     }
@@ -2060,9 +2165,17 @@ function updateBattle(dt) {
   }
 
   for (let i = particles.length - 1; i >= 0; i--) {
-    const pt = particles[i]; pt.life -= dt; pt.vel.y -= 12 * dt; pt.mesh.position.addScaledVector(pt.vel, dt);
+    const pt = particles[i]; pt.life -= dt;
+    if (pt.expandRate) { pt.mesh.scale.addScalar(pt.expandRate * dt); }
+    else { pt.vel.y -= 12 * dt; }
+    pt.mesh.position.addScaledVector(pt.vel, dt);
     if (pt.rotVel) { pt.mesh.rotation.x += pt.rotVel.x * dt; pt.mesh.rotation.y += pt.rotVel.y * dt; pt.mesh.rotation.z += pt.rotVel.z * dt; }
     if (pt.life <= 0) { fxGroup.remove(pt.mesh); particles.splice(i, 1); }
+  }
+
+  if (window.MP && window.MP.active) {
+    mpUpdateRemoteMeshes(dt);
+    mpSendMyState(performance.now());
   }
   updateBattleHUD(); updateWorldLabelsAndRadar();
 }
@@ -2071,7 +2184,8 @@ function updateWorldLabelsAndRadar() {
   const container = document.getElementById('world-labels');
   container.querySelectorAll('.enemy-tag, .offscreen-arrow').forEach(e => e.remove());
   const w = window.innerWidth, h = window.innerHeight;
-  agents.forEach(a => {
+  const allVis = agents.concat(window.MP && window.MP.active ? Object.values(window.MP.remotePlayers) : []);
+  allVis.forEach(a => {
     if (a.dead) return;
     const proj = a.pos.clone().add(new THREE.Vector3(0, 2.15, 0)).project(battleCamera);
     const dist = Math.round(a.pos.distanceTo(player.pos));
@@ -2097,7 +2211,7 @@ function updateWorldLabelsAndRadar() {
   ctx.strokeStyle = 'rgba(0,229,255,0.4)'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.arc(52, 52, pulse, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = '#00e5ff'; ctx.beginPath(); ctx.arc(52, 52, 4, 0, Math.PI * 2); ctx.fill();
-  agents.forEach(a => {
+  allVis.forEach(a => {
     if (a.dead) return;
     const dx = a.pos.x - player.pos.x, dz = a.pos.z - player.pos.z;
     const cos = Math.cos(player.yaw), sin = Math.sin(player.yaw);
@@ -2138,7 +2252,6 @@ window.addEventListener('resize', () => {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
-  // 1) Prepare UI & Storage Immediately
   loadDB();
   renderTopbar();
   renderCharacterGrid();
@@ -2152,6 +2265,7 @@ document.addEventListener('DOMContentLoaded', () => {
     [55, '실사 군용 무기 & 전술 장구류 로드 중...', () => { initCharScene(); }],
     [82, '곰돌이 푸우 3D 상점 & 7종 전술 맵 준비 중...', () => { initShopScene(); initBattleScene(); }],
     [100, '준비 완료! 로그인 화면으로 이동합니다...', () => {
+      if (typeof initFirebaseMP === 'function') initFirebaseMP();
       requestAnimationFrame(animate);
       setTimeout(() => showScreen('screen-login'), 380);
     }]
